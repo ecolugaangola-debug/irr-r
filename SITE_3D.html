@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ECOLUGA ANGOLA - Irrigação Remota Inteligente 3D</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Reset e estilos gerais */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #0a1f1a;
+            color: #333;
+            line-height: 1.6;
+            position: relative;
+            overflow-x: hidden;
+            padding-top: 80px;
+        }
+
+        /* Canvas 3D - Fundo com efeitos */
+        #canvas-3d {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Container das folhas - Fallback */
+        .leaves-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: -2;
+            overflow: hidden;
+            opacity: 0.3;
+        }
+
+        .leaf {
+            position: absolute;
+            background-color: rgba(46, 125, 50, 0.2);
+            border-radius: 50% 0 50% 50%;
+            transform: rotate(45deg);
+            animation: falling linear infinite;
+            opacity: 0.5;
+            filter: blur(1px);
+        }
+
+        .leaf:nth-child(odd) {
+            background-color: rgba(56, 142, 60, 0.3);
+            border-radius: 0 50% 50% 50%;
+        }
+
+        @keyframes falling {
+            0% {
+                top: -10%;
+                transform: rotate(0deg) translateX(0);
+                opacity: 0;
+            }
+            10% {
+                opacity: 0.5;
+            }
+            90% {
+                opacity: 0.3;
+            }
+            100% {
+                top: 110%;
+                transform: rotate(360deg) translateX(calc(100px * var(--wind-direction, 1)));
+                opacity: 0;
+            }
+        }
+
+        /* CABEÇALHO FIXO COM EFEITO GLASSMORPHISM */
+        header {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+            border-bottom: 1px solid rgba(42, 122, 92, 0.2);
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            z-index: 1000;
+            transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+        }
+
+        header.scrolled {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(15px);
+            box-shadow: 0 5px 30px rgba(0, 100, 80, 0.2);
+            padding: 5px 0;
+        }
+
+        .header-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 0;
+            transition: all 0.3s ease;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            text-decoration: none;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s ease;
+        }
+
+        .logo:hover {
+            transform: scale(1.05);
+        }
+
+        .logo::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(42, 122, 92, 0.1), transparent);
+            transform: rotate(45deg);
+            animation: logo-shine 3s infinite;
+        }
+
+        @keyframes logo-shine {
+            0% {
+                left: -50%;
+            }
+            100% {
+                left: 150%;
+            }
+        }
+
+        .logo-img {
+            height: 60px;
+            width: auto;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .logo-text {
+            margin-left: 15px;
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #2a7a5c, #1abc9c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            display: block;
+        }
+
+        /* Menu de navegação */
+        nav ul {
+            display: flex;
+            list-style: none;
+            gap: 5px;
+        }
+
+        nav ul li {
+            margin-left: 5px;
+        }
+
+        nav ul li a {
+            text-decoration: none;
+            color: #333;
+            font-weight: 600;
+            font-size: 1rem;
+            padding: 10px 18px;
+            border-radius: 30px;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            display: inline-block;
+        }
+
+        nav ul li a::before {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #2a7a5c, #1abc9c);
+            transition: width 0.3s ease;
+            border-radius: 3px;
+        }
+
+        nav ul li a:hover {
+            color: #2a7a5c;
+            background: rgba(42, 122, 92, 0.1);
+            transform: translateY(-3px);
+        }
+
+        nav ul li a:hover::before {
+            width: 70%;
+        }
+
+        /* Botão menu móvel */
+        .menu-toggle {
+            display: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #2a7a5c;
+            background: rgba(255, 255, 255, 0.9);
+            border: 2px solid #2a7a5c;
+            border-radius: 8px;
+            padding: 8px 12px;
+            transition: all 0.3s;
+        }
+
+        .menu-toggle:hover {
+            background: #2a7a5c;
+            color: white;
+        }
+
+        /* Botão WhatsApp flutuante com animação 3D */
+        .whatsapp-float {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 70px;
+            height: 70px;
+            background: linear-gradient(145deg, #25D366, #128C7E);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            box-shadow: 0 10px 25px rgba(37, 211, 102, 0.4);
+            z-index: 999;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-decoration: none;
+            animation: float 3s ease-in-out infinite;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+        }
+
+        @keyframes float {
+            0%, 100% {
+                transform: translateY(0) scale(1);
+            }
+            50% {
+                transform: translateY(-15px) scale(1.05);
+            }
+        }
+
+        .whatsapp-float:hover {
+            background: linear-gradient(145deg, #128C7E, #075E54);
+            transform: scale(1.15) rotate(5deg);
+            box-shadow: 0 15px 35px rgba(37, 211, 102, 0.6);
+        }
+
+        .whatsapp-float i {
+            transition: transform 0.3s;
+        }
+
+        .whatsapp-float:hover i {
+            transform: scale(1.1);
+        }
+
+        /* CONTEÚDO PRINCIPAL */
+        .container {
+            width: 90%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+            position: relative;
+            z-index: 2;
+        }
+
+        section {
+            padding: 100px 0;
+            position: relative;
+            z-index: 2;
+        }
+
+        /* Seção Hero com efeito parallax */
+        .hero {
+            background: linear-gradient(135deg, rgba(42, 122, 92, 0.9), rgba(26, 188, 156, 0.8)), url('fundo2.jpeg');
+            background-position: center;
+            background-size: cover;
+            background-attachment: fixed;
+            color: white;
+            padding: 160px 0 120px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            clip-path: polygon(0 0, 100% 0, 100% 90%, 0 100%);
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 20% 50%, rgba(255,255,255,0.2) 0%, transparent 50%);
+            animation: pulse-bg 8s ease-in-out infinite;
+        }
+
+        @keyframes pulse-bg {
+            0%, 100% {
+                opacity: 0.3;
+            }
+            50% {
+                opacity: 0.6;
+            }
+        }
+
+        .hero h1 {
+            font-size: 3.2rem;
+            margin-bottom: 25px;
+            font-weight: 800;
+            text-shadow: 2px 2px 15px rgba(0, 0, 0, 0.3);
+            animation: slideUp 1s ease-out;
+        }
+
+        .hero p {
+            font-size: 1.4rem;
+            max-width: 700px;
+            margin: 0 auto 35px;
+            text-shadow: 1px 1px 5px rgba(0, 0, 0, 0.3);
+            animation: slideUp 1s ease-out 0.2s both;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(40px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .cta-button {
+            display: inline-block;
+            background: linear-gradient(135deg, #ff7e30, #ff5722);
+            color: white;
+            padding: 18px 45px;
+            border-radius: 60px;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 1.2rem;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 10px 25px rgba(255, 126, 48, 0.4);
+            position: relative;
+            overflow: hidden;
+            border: none;
+            cursor: pointer;
+            animation: slideUp 1s ease-out 0.4s both;
+        }
+
+        .cta-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            transition: left 0.6s;
+        }
+
+        .cta-button:hover {
+            transform: translateY(-5px) scale(1.02);
+            box-shadow: 0 20px 35px rgba(255, 87, 34, 0.5);
+        }
+
+        .cta-button:hover::before {
+            left: 100%;
+        }
+
+        /* Títulos das seções com efeito */
+        .section-title {
+            text-align: center;
+            margin-bottom: 60px;
+            font-size: 2.5rem;
+            position: relative;
+            background: linear-gradient(135deg, #2a7a5c, #1abc9c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 2px 2px 10px rgba(26, 188, 156, 0.2);
+        }
+
+        .section-title:after {
+            content: '';
+            position: absolute;
+            width: 100px;
+            height: 5px;
+            background: linear-gradient(90deg, #2a7a5c, #1abc9c, #2a7a5c);
+            bottom: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-radius: 5px;
+            animation: title-line 3s infinite;
+        }
+
+        @keyframes title-line {
+            0%, 100% {
+                width: 100px;
+                opacity: 1;
+            }
+            50% {
+                width: 150px;
+                opacity: 0.7;
+            }
+        }
+
+        .section-subtitle {
+            text-align: center;
+            color: #666;
+            font-size: 1.2rem;
+            max-width: 700px;
+            margin: 0 auto 60px;
+        }
+
+        /* Cards com efeitos 3D e hover animado */
+        .about, .services, .products, .company, .contact {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(5px);
+            border-radius: 30px 30px 0 0;
+            margin: 20px 0;
+            box-shadow: 0 -5px 30px rgba(0, 0, 0, 0.05);
+        }
+
+        .about-content {
+            display: flex;
+            align-items: center;
+            gap: 60px;
+        }
+
+        .about-text {
+            flex: 1;
+        }
+
+        .about-text h3 {
+            font-size: 2rem;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, #2a7a5c, #1abc9c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .about-image {
+            flex: 1;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+            transform: perspective(1000px) rotateY(-5deg);
+            transition: transform 0.5s;
+        }
+
+        .about-image:hover {
+            transform: perspective(1000px) rotateY(0deg) scale(1.02);
+        }
+
+        .about-image img {
+            width: 100%;
+            height: auto;
+            display: block;
+            transition: transform 0.5s;
+        }
+
+        .about-image:hover img {
+            transform: scale(1.05);
+        }
+
+        /* Grids com cards animados */
+        .company-grid, .services-grid, .products-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 35px;
+            position: relative;
+        }
+
+        .company-item, .service-card, .product-card {
+            background: white;
+            padding: 35px 25px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            overflow: hidden;
+            border: 1px solid rgba(42, 122, 92, 0.1);
+            transform-style: preserve-3d;
+            transform: perspective(1000px) translateZ(0);
+        }
+
+        .company-item::before, .service-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 5px;
+            background: linear-gradient(90deg, #2a7a5c, #1abc9c);
+            transform: scaleX(0);
+            transition: transform 0.4s;
+        }
+
+        .company-item:hover::before, .service-card:hover::before {
+            transform: scaleX(1);
+        }
+
+        .company-item:hover, .service-card:hover, .product-card:hover {
+            transform: perspective(1000px) translateZ(30px) rotateX(2deg);
+            box-shadow: 0 30px 45px rgba(42, 122, 92, 0.2);
+        }
+
+        .company-icon, .service-icon {
+            font-size: 3rem;
+            margin-bottom: 25px;
+            display: inline-block;
+            padding: 20px;
+            background: linear-gradient(135deg, rgba(42, 122, 92, 0.1), rgba(26, 188, 156, 0.1));
+            border-radius: 50%;
+            transition: all 0.4s;
+        }
+
+        .company-item:hover .company-icon,
+        .service-card:hover .service-icon,
+        .product-card:hover .product-icon {
+            transform: scale(1.2) rotate(360deg);
+            color: #1abc9c;
+        }
+
+        .product-card {
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .product-image {
+            height: 220px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .product-image::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to bottom, transparent, rgba(42, 122, 92, 0.3));
+            opacity: 0;
+            transition: opacity 0.4s;
+        }
+
+        .product-card:hover .product-image::after {
+            opacity: 1;
+        }
+
+        .product-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.6s;
+        }
+
+        .product-card:hover .product-image img {
+            transform: scale(1.1);
+        }
+
+        .product-content {
+            padding: 25px;
+            position: relative;
+            background: white;
+        }
+
+        .product-content h3 {
+            font-size: 1.4rem;
+            margin-bottom: 10px;
+            color: #2a7a5c;
+            transition: color 0.3s;
+        }
+
+        .product-card:hover .product-content h3 {
+            color: #1abc9c;
+        }
+
+        /* Formulário de contato com efeitos */
+        .contact-form {
+            max-width: 650px;
+            margin: 0 auto;
+            background: white;
+            padding: 50px;
+            border-radius: 30px;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.1);
+            transform: perspective(1000px) rotateX(0deg);
+            transition: transform 0.4s;
+        }
+
+        .contact-form:hover {
+            transform: perspective(1000px) rotateX(2deg);
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+            position: relative;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: 600;
+            color: #2a7a5c;
+            font-size: 0.95rem;
+            letter-spacing: 0.5px;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 15px 20px;
+            border: 2px solid #e0f0e8;
+            border-radius: 15px;
+            font-size: 1rem;
+            transition: all 0.3s;
+            background: #f9fffd;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            border-color: #2a7a5c;
+            outline: none;
+            box-shadow: 0 0 0 5px rgba(42, 122, 92, 0.1);
+            transform: scale(1.02);
+        }
+
+        .submit-button {
+            background: linear-gradient(135deg, #2a7a5c, #1abc9c);
+            color: white;
+            border: none;
+            padding: 18px 35px;
+            border-radius: 15px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.4s;
+            width: 100%;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .submit-button::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .submit-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 30px rgba(26, 188, 156, 0.4);
+        }
+
+        .submit-button:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        /* Rodapé */
+        footer {
+            background: rgba(10, 30, 25, 0.95);
+            backdrop-filter: blur(10px);
+            color: white;
+            padding: 70px 0 30px;
+            position: relative;
+            z-index: 2;
+            margin-top: 50px;
+        }
+
+        .footer-content {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 40px;
+            margin-bottom: 50px;
+        }
+
+        .footer-logo img {
+            height: 60px;
+            width: auto;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .footer-links h4,
+        .footer-contact h4 {
+            font-size: 1.3rem;
+            margin-bottom: 25px;
+            color: #1abc9c;
+            position: relative;
+            display: inline-block;
+        }
+
+        .footer-links h4::after,
+        .footer-contact h4::after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            left: 0;
+            width: 40px;
+            height: 3px;
+            background: #1abc9c;
+            border-radius: 3px;
+        }
+
+        .footer-links ul {
+            list-style: none;
+        }
+
+        .footer-links ul li {
+            margin-bottom: 15px;
+        }
+
+        .footer-links ul li a {
+            color: #ccc;
+            text-decoration: none;
+            transition: all 0.3s;
+            display: inline-block;
+        }
+
+        .footer-links ul li a:hover {
+            color: #1abc9c;
+            transform: translateX(8px);
+        }
+
+        .footer-contact p {
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+
+        .footer-contact i {
+            margin-right: 15px;
+            color: #1abc9c;
+            width: 25px;
+            font-size: 1.2rem;
+        }
+
+        /* Redes Sociais */
+        .footer-social {
+            margin-top: 30px;
+        }
+
+        .footer-social h4 {
+            font-size: 1.3rem;
+            margin-bottom: 20px;
+            color: #1abc9c;
+        }
+
+        .social-icons {
+            display: flex;
+            gap: 20px;
+        }
+
+        .social-icons a {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 50px;
+            height: 50px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 50%;
+            color: white;
+            font-size: 1.3rem;
+            transition: all 0.4s;
+            text-decoration: none;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .social-icons a:hover {
+            background: #1abc9c;
+            color: white;
+            transform: translateY(-8px) scale(1.1);
+            box-shadow: 0 10px 20px rgba(26, 188, 156, 0.3);
+        }
+
+        .copyright {
+            text-align: center;
+            padding-top: 30px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            color: #aaa;
+        }
+
+        /* Animações fade-in */
+        .fade-in {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.8s ease, transform 0.8s ease;
+        }
+
+        .fade-in.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Responsividade */
+        @media (max-width: 992px) {
+            .about-content {
+                flex-direction: column;
+            }
+            
+            .hero h1 {
+                font-size: 2.5rem;
+            }
+            
+            .section-title {
+                font-size: 2rem;
+            }
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding-top: 70px;
+            }
+            
+            .menu-toggle {
+                display: block;
+            }
+            
+            nav {
+                position: fixed;
+                top: 80px;
+                left: -100%;
+                width: 100%;
+                background: rgba(255, 255, 255, 0.95);
+                backdrop-filter: blur(10px);
+                padding: 25px;
+                box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+                transition: left 0.4s;
+                z-index: 999;
+                height: calc(100vh - 80px);
+                overflow-y: auto;
+            }
+            
+            nav.active {
+                left: 0;
+            }
+            
+            nav ul {
+                flex-direction: column;
+            }
+            
+            nav ul li {
+                margin: 10px 0;
+            }
+            
+            nav ul li a {
+                display: block;
+                padding: 15px 25px;
+                font-size: 1.1rem;
+                border-radius: 10px;
+            }
+            
+            .hero {
+                padding: 120px 0 80px;
+            }
+            
+            .hero h1 {
+                font-size: 2rem;
+            }
+            
+            .footer-content {
+                flex-direction: column;
+                gap: 40px;
+            }
+            
+            .whatsapp-float {
+                width: 60px;
+                height: 60px;
+                font-size: 2rem;
+                bottom: 20px;
+                right: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Canvas para efeitos 3D -->
+    <canvas id="canvas-3d"></canvas>
+    
+    <!-- Fundo com folhas caindo (fallback) -->
+    <div class="leaves-container" id="leavesContainer"></div>
+
+    <!-- Cabeçalho -->
+    <header id="mainHeader">
+        <div class="container header-container">
+            <a href="#inicio" class="logo">
+                <img src="logo6.JPG" alt="ECOLUGA - Irrigação Remota" class="logo-img">
+                <span class="logo-text">ECOLUGA ANGOLA</span>
+            </a>
+            
+            <button class="menu-toggle" id="menuToggle" aria-label="Menu">
+                <i class="fas fa-bars"></i>
+            </button>
+            
+            <nav id="mainNav">
+                <ul>
+                    <li><a href="#inicio">Início</a></li>
+                    <li><a href="#sobre">Sobre</a></li>
+                    <li><a href="#empresa">Empresa</a></li>
+                    <li><a href="#servicos">Serviços</a></li>
+                    <li><a href="#produtos">Produtos</a></li>
+                    <li><a href="#contato">Contato</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Seção Hero -->
+    <section class="hero" id="inicio">
+        <div class="container fade-in">
+            <div style="text-align: center;">
+                 <p style="display: inline-block; text-align: justify; max-width: 600px;">
+            <h1>Controle Total da Sua Irrigação, de Qualquer Lugar</h1>
+            <p>Sistema de irrigação remota inteligente que economiza água, tempo e dinheiro.</p>
+            <a href="#contato" class="cta-button">Solicitar Demonstração</a>
+             </p>
+                        </div>
+        </div>
+    </section>
+
+    <!-- Seção Sobre -->
+    <section class="about" id="sobre">
+        <div class="container">
+            <h2 class="section-title fade-in">Sobre a Ecoluga Angola</h2>
+            <p class="section-subtitle fade-in">Conheça nossa missão e visão para revolucionar a irrigação</p>
+            
+            <div class="about-content">
+                <div class="about-text fade-in">
+                     <div style="text-align: center;">
+                 <p style="display: inline-block; text-align: justify; max-width: 600px;">
+                    <h3>Nossa História</h3>
+                    <p>A ECOLUGA nasceu da necessidade de unir tecnologia e sustentabilidade no setor de irrigação. Soluções inteligentes que transformam a forma como as pessoas cuidam de suas plantas, jardins e cultivos.</p>
+                    <p>Com sede em Luanda, nos especializamos em sistemas de irrigação remota que permitem o controle preciso e eficiente do uso da água.</p>
+                 </p>
+                        </div>
+                
+                </div>
+                <div class="about-image fade-in">
+                    <img src="irrig1.jpeg" alt="Equipe ECOLUGA">
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Seção Empresa -->
+    <section class="company" id="empresa">
+        <div class="container">
+            <h2 class="section-title fade-in">Nossa Empresa</h2>
+            <p class="section-subtitle fade-in">Valores e compromissos que guiam nosso trabalho</p>
+            
+            <div class="company-grid">
+                <div class="company-item fade-in" data-tilt>
+                    <div class="company-icon">
+                        <i class="fas fa-bullseye"></i>
+                    </div>
+                    <h3>Missão</h3>
+                    <p>Desenvolver soluções tecnológicas inovadoras para irrigação que promovam a sustentabilidade hídrica.</p>
+                </div>
+                
+                <div class="company-item fade-in" data-tilt>
+                    <div class="company-icon">
+                        <i class="fas fa-eye"></i>
+                    </div>
+                    <h3>Visão</h3>
+                    <p>Ser referência nacional em sistemas de irrigação inteligente até 2030.</p>
+                </div>
+                
+                <div class="company-item fade-in" data-tilt>
+                    <div class="company-icon">
+                        <i class="fas fa-gem"></i>
+                    </div>
+                    <h3>Valores</h3>
+                    <p>Sustentabilidade, Inovação, Qualidade, Transparência e Compromisso com o cliente.</p>
+                </div>
+                
+                <div class="company-item fade-in" data-tilt>
+                    <div class="company-icon">
+                        <i class="fas fa-leaf"></i>
+                    </div>
+                    <h3>Sustentabilidade</h3>
+                    <p>Nossos sistemas reduzem em até 40% o consumo de água na irrigação.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Seção Serviços -->
+    <section class="services" id="servicos">
+        <div class="container">
+            <h2 class="section-title fade-in">Nossos Serviços</h2>
+            <p class="section-subtitle fade-in">Soluções completas para suas necessidades</p>
+            
+            <div class="services-grid">
+                <div class="service-card fade-in" data-tilt>
+                    <div class="service-icon">
+                        <i class="fas fa-tools"></i>
+                    </div>
+                    <h3>Instalação</h3>
+                    <p>Instalação profissional de sistemas automatizados para todos os tipos de propriedade.</p>
+                </div>
+                
+                <div class="service-card fade-in" data-tilt>
+                    <div class="service-icon">
+                        <i class="fas fa-cogs"></i>
+                    </div>
+                    <h3>Manutenção</h3>
+                    <p>Programas de manutenção regular para garantir durabilidade e eficiência.</p>
+                </div>
+                
+                <div class="service-card fade-in" data-tilt>
+                    <div class="service-icon">
+                        <i class="fas fa-mobile-alt"></i>
+                    </div>
+                    <h3>Configuração de Apps</h3>
+                    <p>Configuração personalizada do aplicativo de controle remoto.</p>
+                </div>
+                
+                <div class="service-card fade-in" data-tilt>
+                    <div class="service-icon">
+                        <i class="fas fa-user-graduate"></i>
+                    </div>
+                    <h3>Treinamento</h3>
+                    <p>Capacitação completa para uso do sistema e interpretação de relatórios.</p>
+                </div>
+                
+                <div class="service-card fade-in" data-tilt>
+                    <div class="service-icon">
+                        <i class="fas fa-headset"></i>
+                    </div>
+                    <h3>Suporte Técnico</h3>
+                    <p>Assistência remota e presencial disponível 16 horas por dia.</p>
+                </div>
+                
+                <div class="service-card fade-in" data-tilt>
+                    <div class="service-icon">
+                        <i class="fas fa-clipboard-check"></i>
+                    </div>
+                    <h3>Consultoria</h3>
+                    <p>Análise especializada para a melhor solução de irrigação.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Seção Produtos -->
+    <section class="products" id="produtos">
+        <div class="container">
+            <h2 class="section-title fade-in">Nossos Produtos</h2>
+            <p class="section-subtitle fade-in">Tecnologia de ponta para irrigação inteligente</p>
+            
+            <div class="products-grid">
+                <div class="product-card fade-in" data-tilt>
+                    <div class="product-image">
+                        <img src="https://images.unsplash.com/photo-1558618666-fcd25c85cd64?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" alt="Central de Controle">
+                    </div>
+                    <div class="product-content">
+                        <h3>Central de Controle</h3>
+                        <p>Cérebro do sistema, conecta todos os componentes via app.</p>
+                    </div>
+                </div>
+                
+                <div class="product-card fade-in" data-tilt>
+                    <div class="product-image">
+                        <img src="umidade.jpg" alt="Sensores de Umidade">
+                    </div>
+                    <div class="product-content">
+                        <h3>Sensores de Umidade</h3>
+                        <p>Monitora a umidade do solo em tempo real.</p>
+                    </div>
+                </div>
+                
+                <div class="product-card fade-in" data-tilt>
+                    <div class="product-image">
+                        <img src="aspersores.webp" alt="Aspersores Inteligentes">
+                    </div>
+                    <div class="product-content">
+                        <h3>Aspersores Inteligentes</h3>
+                        <p>Distribuem água de forma precisa e uniforme.</p>
+                    </div>
+                </div>
+                
+                <div class="product-card fade-in" data-tilt>
+                    <div class="product-image">
+                        <img src="https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" alt="Controlo Automático">
+                    </div>
+                    <div class="product-content">
+                        <h3>Controlo Automático</h3>
+                        <p>Ajusta a irrigação automaticamente com dados do campo.</p>
+                    </div>
+                </div>
+                
+                <div class="product-card fade-in" data-tilt>
+                    <div class="product-image">
+                        <img src="https://images.unsplash.com/photo-1513475382585-d06e58bcb0e0?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" alt="Kit Completo">
+                    </div>
+                    <div class="product-content">
+                        <h3>Kit Inicial Completo</h3>
+                        <p>Tudo para automatizar a irrigação na sua propriedade.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Seção Contato -->
+    <section class="contact" id="contato">
+        <div class="container">
+            <h2 class="section-title fade-in">Entre em Contato</h2>
+            <p class="section-subtitle fade-in">Solicite um orçamento ou demonstração</p>
+            
+            <div class="contact-form fade-in" data-tilt>
+                <form id="contactForm">
+                    <div class="form-group">
+                        <label for="name">Nome Completo *</label>
+                        <input type="text" id="name" name="name" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="email">E-mail *</label>
+                        <input type="email" id="email" name="email" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="phone">Telefone *</label>
+                        <input type="tel" id="phone" name="phone" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="property">Tipo de Propriedade *</label>
+                        <select id="property" name="property" required>
+                            <option value="">Selecione...</option>
+                            <option value="residencial">Residencial</option>
+                            <option value="comercial">Comercial</option>
+                            <option value="agricola">Agrícola</option>
+                            <option value="condominio">Condomínio</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="message">Mensagem</label>
+                        <textarea id="message" name="message" rows="5" placeholder="Descreva sua necessidade..."></textarea>
+                    </div>
+                    
+                    <button type="submit" class="submit-button">Enviar pelo WhatsApp</button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- Rodapé -->
+    <footer>
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-logo fade-in">
+                    <img src="irrig1.jpeg" alt="ECOLUGA">
+                    <p>Soluções inteligentes de irrigação remota para um futuro sustentável.</p>
+                </div>
+                
+                <div class="footer-links fade-in">
+                    <h4>Links Rápidos</h4>
+                    <ul>
+                        <li><a href="#inicio">Início</a></li>
+                        <li><a href="#sobre">Sobre</a></li>
+                        <li><a href="#empresa">Empresa</a></li>
+                        <li><a href="#servicos">Serviços</a></li>
+                        <li><a href="#produtos">Produtos</a></li>
+                    </ul>
+                </div>
+                
+                <div class="footer-contact fade-in">
+                    <h4>Contato</h4>
+                    <p><i class="fas fa-map-marker-alt"></i> Luanda, Angola</p>
+                    <p><i class="fas fa-phone"></i> +244 958 157 706</p>
+                    <p><i class="fas fa-whatsapp"></i> +244 929 002 803</p>
+                    <p><i class="fas fa-envelope"></i> ecolugaagola@gmail.com</p>
+                    
+                    <div class="footer-social">
+                        <h4>Redes Sociais</h4>
+                        <div class="social-icons">
+                            <a href="https://www.facebook.com/profile.php?id=61584427714463" target="_blank">
+                                <i class="fab fa-facebook-f"></i>
+                            </a>
+                            <a href="https://www.linkedin.com/in/ecoluga-angola-77ba3639b" target="_blank">
+                                <i class="fab fa-linkedin-in"></i>
+                            </a>
+                            <a href="https://wa.me/244958157706" target="_blank">
+                                <i class="fab fa-whatsapp"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="copyright">
+                <p>&copy; 2025 ECOLUGA ANGOLA - Todos os direitos reservados</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Botão WhatsApp -->
+    <a href="https://wa.me/244958157706?text=Olá,%20gostaria%20de%20informações" class="whatsapp-float" target="_blank">
+        <i class="fab fa-whatsapp"></i>
+    </a>
+
+    <!-- Three.js e scripts -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js"
+            }
+        }
+    </script>
+
+    <script>
+        // Criar folhas (fallback)
+        function createLeaves() {
+            const container = document.getElementById('leavesContainer');
+            if (!container) return;
+            
+            const leafCount = 10;
+            
+            for (let i = 0; i < leafCount; i++) {
+                const leaf = document.createElement('div');
+                leaf.classList.add('leaf');
+                
+                const size = Math.random() * 20 + 8;
+                leaf.style.width = `${size}px`;
+                leaf.style.height = `${size}px`;
+                
+                const left = Math.random() * 100;
+                leaf.style.left = `${left}%`;
+                
+                const windDirection = Math.random() > 0.5 ? 1 : -1;
+                leaf.style.setProperty('--wind-direction', windDirection);
+                
+                const delay = Math.random() * 10;
+                const duration = 15 + Math.random() * 15;
+                
+                leaf.style.animationDelay = `${delay}s`;
+                leaf.style.animationDuration = `${duration}s`;
+                
+                container.appendChild(leaf);
+            }
+        }
+
+        // Efeito tilt nos cards
+        function initTiltEffect() {
+            const cards = document.querySelectorAll('[data-tilt]');
+            
+            cards.forEach(card => {
+                card.addEventListener('mousemove', (e) => {
+                    const rect = card.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    
+                    const centerX = rect.width / 2;
+                    const centerY = rect.height / 2;
+                    
+                    const rotateX = (y - centerY) / 15;
+                    const rotateY = (centerX - x) / 15;
+                    
+                    card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateZ(20px)`;
+                });
+                
+                card.addEventListener('mouseleave', () => {
+                    card.style.transform = 'perspective(1000px) rotateX(0) rotateY(0) translateZ(0)';
+                });
+            });
+        }
+
+        // Menu mobile
+        const menuToggle = document.getElementById('menuToggle');
+        const mainNav = document.getElementById('mainNav');
+        
+        if (menuToggle) {
+            menuToggle.addEventListener('click', () => {
+                mainNav.classList.toggle('active');
+                menuToggle.innerHTML = mainNav.classList.contains('active') ? 
+                    '<i class="fas fa-times"></i>' : '<i class="fas fa-bars"></i>';
+            });
+        }
+        
+        // Fechar menu ao clicar em link
+        const navLinks = document.querySelectorAll('nav a');
+        navLinks.forEach(link => {
+            link.addEventListener('click', () => {
+                mainNav.classList.remove('active');
+                if (menuToggle) {
+                    menuToggle.innerHTML = '<i class="fas fa-bars"></i>';
+                }
+            });
+        });
+
+        // Formulário
+        const contactForm = document.getElementById('contactForm');
+        if (contactForm) {
+            contactForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                
+                const name = document.getElementById('name').value;
+                const email = document.getElementById('email').value;
+                const phone = document.getElementById('phone').value;
+                const property = document.getElementById('property').value;
+                const message = document.getElementById('message').value;
+                
+                const texto = `Olá, sou ${name}. Gostaria de informações sobre a ECOLUGA.%0A%0A*Meus dados:*%0A- Email: ${email}%0A- Telefone: ${phone}%0A- Propriedade: ${property}%0A%0A*Mensagem:*%0A${message}`;
+                
+                const url = `https://wa.me/244958157706?text=${texto}`;
+                
+                window.open(url, '_blank');
+                
+                contactForm.reset();
+                
+                alert('Mensagem enviada! Por favor, confirme no WhatsApp.');
+            });
+        }
+
+        // Smooth scroll
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function(e) {
+                e.preventDefault();
+                
+                const targetId = this.getAttribute('href');
+                if (targetId === '#') return;
+                
+                const targetElement = document.querySelector(targetId);
+                if (targetElement) {
+                    window.scrollTo({
+                        top: targetElement.offsetTop - 80,
+                        behavior: 'smooth'
+                    });
+                }
+            });
+        });
+
+        // Observer para fade-in
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                }
+            });
+        }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
+
+        document.querySelectorAll('.fade-in').forEach(element => {
+            observer.observe(element);
+        });
+
+        // Header scroll effect
+        const header = document.getElementById('mainHeader');
+        
+        function handleScroll() {
+            if (window.scrollY > 50) {
+                header.classList.add('scrolled');
+            } else {
+                header.classList.remove('scrolled');
+            }
+        }
+
+        // Inicialização
+        document.addEventListener('DOMContentLoaded', () => {
+            createLeaves();
+            initTiltEffect();
+            window.addEventListener('scroll', handleScroll);
+            handleScroll();
+            
+            // Verificar elementos visíveis inicialmente
+            document.querySelectorAll('.fade-in').forEach(element => {
+                if (element.getBoundingClientRect().top < window.innerHeight) {
+                    element.classList.add('visible');
+                }
+            });
+        });
+
+        // Three.js - Efeitos 3D no fundo
+        import('three').then((THREE) => {
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a1f1a);
+            
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 5;
+            
+            const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('canvas-3d'), alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            
+            // Partículas (gotas de água)
+            const particlesGeometry = new THREE.BufferGeometry();
+            const particlesCount = 400;
+            
+            const posArray = new Float32Array(particlesCount * 3);
+            const colorArray = new Float32Array(particlesCount * 3);
+            
+            for (let i = 0; i < particlesCount * 3; i += 3) {
+                // Posição
+                posArray[i] = (Math.random() - 0.5) * 20;
+                posArray[i + 1] = (Math.random() - 0.5) * 20;
+                posArray[i + 2] = (Math.random() - 0.5) * 10;
+                
+                // Cor
+                colorArray[i] = 0.1 + Math.random() * 0.3; // R
+                colorArray[i + 1] = 0.5 + Math.random() * 0.5; // G
+                colorArray[i + 2] = 0.3 + Math.random() * 0.4; // B
+            }
+            
+            particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            particlesGeometry.setAttribute('color', new THREE.BufferAttribute(colorArray, 3));
+            
+            const particlesMaterial = new THREE.PointsMaterial({
+                size: 0.05,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.6,
+                blending: THREE.AdditiveBlending
+            });
+            
+            const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
+            scene.add(particlesMesh);
+            
+            // Anéis flutuantes
+            const ringGeometry = new THREE.TorusGeometry(1.5, 0.02, 16, 100);
+            const ringMaterial = new THREE.MeshBasicMaterial({ color: 0x1abc9c, transparent: true, opacity: 0.15 });
+            const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+            ring.rotation.x = Math.PI / 2;
+            ring.position.z = -2;
+            scene.add(ring);
+            
+            const ring2 = new THREE.TorusGeometry(2, 0.02, 16, 100);
+            const ringMaterial2 = new THREE.MeshBasicMaterial({ color: 0x2a7a5c, transparent: true, opacity: 0.1 });
+            const ring2Mesh = new THREE.Mesh(ring2, ringMaterial2);
+            ring2Mesh.rotation.x = Math.PI / 2;
+            ring2Mesh.rotation.z = 0.3;
+            ring2Mesh.position.z = -1;
+            scene.add(ring2Mesh);
+            
+            // Esfera translúcida
+            const sphereGeometry = new THREE.SphereGeometry(0.8, 32, 32);
+            const sphereMaterial = new THREE.MeshBasicMaterial({ 
+                color: 0x2a7a5c, 
+                transparent: true, 
+                opacity: 0.1,
+                wireframe: true
+            });
+            const sphere = new THREE.Mesh(sphereGeometry, sphereMaterial);
+            sphere.position.x = 2;
+            sphere.position.y = -1;
+            sphere.position.z = -3;
+            scene.add(sphere);
+            
+            // Animação
+            let mouseX = 0;
+            let mouseY = 0;
+            
+            document.addEventListener('mousemove', (event) => {
+                mouseX = (event.clientX / window.innerWidth) * 2 - 1;
+                mouseY = -(event.clientY / window.innerHeight) * 2 + 1;
+            });
+            
+            function animate() {
+                requestAnimationFrame(animate);
+                
+                // Movimento das partículas
+                particlesMesh.rotation.y += 0.0005;
+                particlesMesh.rotation.x += 0.0002;
+                
+                // Movimento dos anéis
+                ring.rotation.z += 0.002;
+                ring2Mesh.rotation.y += 0.001;
+                
+                // Esfera pulsante
+                sphere.scale.setScalar(1 + Math.sin(Date.now() * 0.002) * 0.1);
+                
+                // Seguir mouse suavemente
+                camera.position.x += (mouseX * 2 - camera.position.x) * 0.02;
+                camera.position.y += (mouseY * 1.5 - camera.position.y) * 0.02;
+                camera.lookAt(scene.position);
+                
+                renderer.render(scene, camera);
+            }
+            
+            animate();
+            
+            // Resize
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }).catch(error => {
+            console.log('Three.js não carregado, usando apenas efeitos CSS', error);
+        });
+    </script>
+</body>
+</html>
